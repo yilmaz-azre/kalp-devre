@@ -8,7 +8,17 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 8080;
-const HTML_PATH = path.join(__dirname, 'kalpdevre.html');
+const CANDIDATES = [
+  path.join(__dirname, 'kalpdevre.html'),
+  path.join(__dirname, 'index.html'),
+  path.join(__dirname, 'public', 'kalpdevre.html'),
+  path.join(__dirname, 'public', 'index.html'),
+  path.join(process.cwd(), 'kalpdevre.html'),
+  path.join(process.cwd(), 'index.html'),
+];
+function findHtml() {
+  return CANDIDATES.find(p => fs.existsSync(p)) || null;
+}
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 const rooms = new Map(); // code -> { host: client, guest: client | null }
@@ -125,10 +135,18 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.url === '/' || req.url === '/index.html' || req.url === '/kalpdevre.html') {
-    fs.readFile(HTML_PATH, (err, data) => {
+    const htmlPath = findHtml();
+    if (!htmlPath) {
+      let files = [];
+      try { files = fs.readdirSync(__dirname); } catch (e) {}
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('kalpdevre.html veya index.html bulunamadı!\nSunucu klasörü: ' + __dirname + '\nMevcut dosyalar: ' + files.join(', '));
+      return;
+    }
+    fs.readFile(htmlPath, (err, data) => {
       if (err) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('kalpdevre.html bu klasörde bulunamadı.');
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('HTML dosyası okunamadı: ' + err.message);
         return;
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
